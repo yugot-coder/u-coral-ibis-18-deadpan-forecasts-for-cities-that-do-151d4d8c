@@ -11,6 +11,7 @@ Usage:
 """
 
 import argparse
+import hashlib
 import os
 import sys
 
@@ -85,6 +86,20 @@ def main():
         os.makedirs(parent, exist_ok=True)
     with open(args.output, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(ENTRY + "\n")
+    # Read-back verification: re-read the file just written and confirm its
+    # sha256 matches the sha256 of the intended content. Uses an explicit
+    # check (not assert) so it still runs under `python -O`.
+    expected_bytes = (ENTRY + "\n").encode("utf-8")
+    expected_sha256 = hashlib.sha256(expected_bytes).hexdigest()
+    with open(args.output, "rb") as fh:
+        actual_bytes = fh.read()
+    actual_sha256 = hashlib.sha256(actual_bytes).hexdigest()
+    if actual_sha256 != expected_sha256:
+        raise SystemExit(
+            "FAIL: read-back verification failed for %s: "
+            "sha256 %s does not match intended %s"
+            % (args.output, actual_sha256, expected_sha256)
+        )
     print(ENTRY)
     return 0
 
